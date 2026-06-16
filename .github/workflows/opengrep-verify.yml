@@ -1,0 +1,36 @@
+# 验证：public 仓里 opengrep 扫出 finding → 上传 SARIF 到 Code Scanning。
+# 上传步骤刻意不加 continue-on-error：绿 = 上传真成功。
+name: opengrep-verify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 opengrep
+        env:
+          OPENGREP_VERSION: v1.22.0
+          OPENGREP_INSTALL_SHA: f458d7f0d52cc58eae1ca3cf3d5caf101e637519
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/opengrep/opengrep/${OPENGREP_INSTALL_SHA}/install.sh" \
+            | bash -s -- -v "$OPENGREP_VERSION"
+          echo "$HOME/.opengrep/cli/latest" >> "$GITHUB_PATH"
+      - run: opengrep --version
+      - name: 扫描 dummy（预期有 finding，--error 不加，让上传步骤跑到）
+        run: |
+          mkdir -p .opengrep-out
+          opengrep scan --no-strict --config security/opengrep/rules.yml \
+            --sarif-output=.opengrep-out/precise.sarif src/ || true
+          echo "—— SARIF 是否生成 ——"; ls -l .opengrep-out/
+      - name: 上传 SARIF 到 Code Scanning（不加 continue-on-error）
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: .opengrep-out/precise.sarif
+          category: opengrep-verify

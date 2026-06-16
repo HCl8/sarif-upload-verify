@@ -1,0 +1,26 @@
+# 验证：public 仓里 CodeQL 分析 dummy → 上传到 Code Scanning。
+# analyze 步骤即上传，刻意不加 continue-on-error：绿 = 分析+上传真成功。
+name: codeql-verify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: python
+          queries: security-extended
+      - uses: github/codeql-action/autobuild@v3
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/verify/python"
